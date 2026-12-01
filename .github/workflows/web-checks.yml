@@ -1,0 +1,111 @@
+name: Web source checks
+on:
+  push:
+    paths:
+      - '**.js'
+      - '**.cjs'
+      - '**.py'
+      - '**.html'
+      - '.github/workflows/web-checks.yml'
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: JavaScript syntax
+        run: |
+          git ls-files -z '*.js' '*.cjs' | xargs -0 -r -n 1 node --check
+      - name: Python syntax
+        run: |
+          python3 - <<'PY'
+          import ast
+          from pathlib import Path
+          for p in Path('tools').rglob('*.py'):
+              ast.parse(p.read_bytes(), filename=str(p))
+              print(p)
+          PY
+      - name: Inline scripts and local asset references
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess, tempfile
+          class Check(HTMLParser):
+              def __init__(self, page):
+                  super().__init__()
+                  self.page=page; self.capture=False; self.parts=[]
+              def handle_starttag(self, tag, attrs):
+                  a=dict(attrs)
+                  if tag in ('script','link'):
+                      link=a.get('src') or a.get('href')
+                      if link and not link.startswith(('https:','http:','//','#','data:')):
+                          link=link.split('?')[0].split('#')[0]
+                          path=Path('public')/link.lstrip('/') if link.startswith('/') else self.page.parent/link
+                          assert path.is_file(), f'Missing asset: {self.page} -> {link}'
+                  if tag=='script':
+                      self.capture=not a.get('src') and a.get('type','') in ('','text/javascript','application/javascript','module')
+                      self.parts=[]
+              def handle_data(self, data):
+                  if self.capture: self.parts.append(data)
+              def handle_endtag(self, tag):
+                  if tag=='script' and self.capture:
+                      with tempfile.NamedTemporaryFile(suffix='.js',mode='w',encoding='utf-8') as f:
+                          f.write(''.join(self.parts)); f.flush()
+                          subprocess.run(['node','--check',f.name],check=True)
+                      self.capture=False
+          for page in [Path('public/index.html'),Path('mobile/index.html')]:
+              p=Check(page); p.feed(page.read_text(encoding='utf-8-sig'))
+              print(page)
+          PY
+      - name: Isolated local server smoke test
+        run: |
+          python3 - <<'PY'
+          import os, tempfile, subprocess, socket, time, json, urllib.request, urllib.error, base64
+          from pathlib import Path
+          with tempfile.TemporaryDirectory() as tmp:
+              with socket.socket() as s:
+                  s.bind(('127.0.0.1',0)); port=s.getsockname()[1]
+              env=dict(os.environ, HOST='127.0.0.1', PORT=str(port), SYNC_NOTES_DATA_DIR=tmp+'/data', SYNC_NOTES_ATTACHMENTS_DIR=tmp+'/attachments')
+              for key in list(env):
+                  if key.startswith('AI_'): env.pop(key)
+              p=subprocess.Popen(['node','server.js'],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+              def request(path, auth=False):
+                  h={}
+                  if auth: h['Authorization']='Basic '+base64.b64encode(b'ci-user:ci-only-test').decode()
+                  try:
+                      with urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}'+path,headers=h),timeout=5) as r: return r.status,r.read()
+                  except urllib.error.HTTPError as e: return e.code,e.read()
+              try:
+                  for attempt in range(50):
+                      try:
+                          assert request('/')[0]==200
+                          break
+                      except (OSError,urllib.error.URLError):
+                          if p.poll() is not None: raise RuntimeError('Server exited')
+                          time.sleep(.2)
+                  else: raise RuntimeError('Server did not start')
+                  for path in ['/','/mobile/','/vendor/quill.js','/attachment-preview.js','/api/entries','/api/drafts','/api/sync/state','/api/sync/pull','/api/discovery']:
+                      status,_=request(path)
+                      assert status==200,(path,status)
+                      print(path,status)
+                  assert json.loads(request('/api/entries')[1])['entries']==[]
+                  assert json.loads(request('/api/drafts')[1])['drafts']==[]
+                  assert request('/api/mobile-ai-config')[0]==401
+                  Path(tmp+'/data/access.json').write_text(json.dumps({'username':'ci-user','password':'ci-only-test'}))
+                  assert request('/api/entries')[0]==401
+                  assert request('/api/entries',True)[0]==200
+                  print('Local authentication checks passed')
+              finally:
+                  p.terminate()
+                  try: out,_=p.communicate(timeout=5)
+                  except subprocess.TimeoutExpired: p.kill(); out,_=p.communicate()
+                  print(out)
+          PY
