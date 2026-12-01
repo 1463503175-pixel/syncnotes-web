@@ -3,10 +3,10 @@ const path = require("path");
 const crypto = require("crypto");
 const { execFileSync } = require("child_process");
 
-const dataDir = process.env.SYNC_NOTES_DATA_DIR || "E:\\SyncNotes\\data";
+const dataDir = process.env.SYNC_NOTES_DATA_DIR || path.join(__dirname, "data");
 const dataFile = path.join(dataDir, "notes.json");
 const tempDir = path.join(dataDir, "tmp");
-const ffmpegPath = process.env.FFMPEG_PATH || "E:\\SyncNotes\\tools\\ffmpeg\\ffmpeg-8.1.1-essentials_build\\bin\\ffmpeg.exe";
+const ffmpegPath = process.env.FFMPEG_PATH || "ffmpeg";
 
 fs.mkdirSync(tempDir, { recursive: true });
 

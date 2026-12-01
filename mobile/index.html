@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="/vendor/quill.snow.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>陈笃山的记事本 - 手机端</title>
+  <link rel="stylesheet" href="./mobile.css">
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand-mark">记</div>
+      <div>
+        <h1>陈笃山的记事本</h1>
+        <p id="statusText">手机可离线记录，连接电脑后同步。</p>
+      </div>
+      <span id="syncBadge" class="badge offline">离线</span>
+      <section id="topWeather" class="top-weather" aria-label="当前位置和天气">
+        <div>
+          <strong id="locationText">定位与天气</strong>
+          <small id="weatherText">打开应用后自动更新天气</small>
+        </div>
+      </section>
+    </header>
+    <section class="mobile-widgets" aria-label="首页功能">
+      <button class="mobile-widget" id="mobileNewsWidget" type="button"><small>今日新闻</small><strong>新闻中心</strong></button>
+      <button class="mobile-widget" id="mobileContinueWidget" type="button"><small>继续记录</small><strong>暂无记录</strong></button>
+      <button class="mobile-widget" id="mobileMemoryWidget" type="button"><small>时光回顾</small><strong>暂无回顾</strong></button>
+    </section>
+
+    <section class="page active" id="page-sync">
+      <section class="panel">
+        <div class="section-title">
+          <div>
+            <h2>同步电脑</h2>
+            <p>局域网可用现有地址。跨网络请连接 Tailscale 并填写电脑的私人 HTTPS 地址。</p>
+          </div>
+        </div>
+
+        <label>
+          电脑地址
+          <input id="serverUrl" inputmode="url" placeholder="服务器地址">
+        </label>
+        <div class="grid two">
+          <label>
+            账号
+            <input id="username" autocomplete="username" placeholder="chen">
+          </label>
+          <label>
+            密码
+            <input id="password" type="password" autocomplete="current-password" placeholder="访问密码">
+          </label>
+        </div>
+
+        <div class="actions two">
+          <button id="discoverBtn" class="secondary" type="button">自动搜索电脑</button>
+          <label><input id="mobileAutoSync" type="checkbox"> 自动同步</label><small id="mobileSyncSummary" role="status"></small><button id="syncBtn" class="primary" type="button">同步电脑</button>
+        </div>
+        <div class="actions two">
+          <button id="openFullBtn" class="secondary" type="button">打开网页版</button>
+          <button id="copyUrlBtn" class="secondary" type="button">复制网址</button>
+        </div>
+      </section>
+
+      <section class="stats" id="stats"></section>
+      <section class="panel storage-panel" hidden>
+        <div class="section-title">
+          <div>
+            <h2>存储管理</h2>
+            <p>查看手机设备存储和本 App 本地缓存占用。</p>
+          </div>
+        </div>
+        <div id="storageInfo" class="storage-info">
+          <div class="storage-bar"><div id="storageBar" class="storage-bar-fill" style="width:0%"></div></div>
+          <p id="storageText">正在计算...</p>
+          <p class="storage-help">说明：APK 内会优先通过 Capacitor/Android 原生能力读取手机真实存储总量和剩余空间；同时单独显示本 App 离线缓存。网页调试时如果没有原生能力，会自动退回浏览器缓存配额估算。</p>
+          <div id="storageBreakdown" class="storage-breakdown">
+            <span>图片 0 B</span><span>视频 0 B</span><span>音频 0 B</span><span>文档 0 B</span>
+          </div>
+        </div>
+        <div class="actions two">
+          <button id="importBtn" class="secondary" type="button">导入数据</button>
+          <button id="exportBtn" class="secondary" type="button">导出数据</button>
+        </div>
+        <input id="importInput" type="file" accept=".json" hidden>
+      </section>
+    </section>
+
+    <section class="page" id="page-new">
+      <section class="panel editor">
+        <div class="section-title">
+          <div>
+            <h2 id="editorTitle">新建记录</h2>
+            <p>日记和事项都可以离线保存，联网后再同步。</p>
+          </div>
+          <button id="newBtn" class="ghost" type="button">新建</button>
+        </div>
+
+        <div class="segmented">
+          <button class="type-btn active" data-type="diary" type="button">日记</button>
+          <button class="type-btn" data-type="task" type="button">事项</button>
+          <button class="type-btn" data-type="idea" type="button">灵感</button>
+        </div>
+
+        <label>
+          标题
+          <div class="input-action title-action">
+            <input id="titleInput" placeholder="请输入标题">
+            <button id="aiTitleBtn" class="secondary small" type="button">AI 取题</button>
+            <button id="clearTitleBtn" class="secondary small" type="button">清空标题</button>
+          </div>
+        </label>
+
+        <div class="grid two form-row">
+          <label>
+            日期
+            <input id="dateInput" type="date">
+          </label>
+          <label id="statusLabel" class="hidden">
+            状态
+            <select id="taskStatus">
+              <option value="open">待办</option>
+              <option value="done">已完成</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="content-editor-field">
+          <div class="content-field-head">
+            <span>内容</span>
+            <span class="content-tools" aria-label="内容编辑工具">
+              <button id="sortContentBtn" class="secondary small" type="button">自动排序</button>
+              <button id="clearContentBtn" class="secondary small" type="button">清空内容</button>
+              <button id="undoContentBtn" class="secondary small" type="button" title="撤销">↶</button>
+              <button id="redoContentBtn" class="secondary small" type="button" title="反撤销">↷</button>
+            </span>
+          </div>
+          <button id="mobileRecoverEdit" type="button" class="secondary small" hidden>恢复上次未保存的编辑</button>
+          <div id="mobileRichToolbar" hidden><select class="ql-header" aria-label="标题级别"><option selected></option><option value="1"></option><option value="2"></option><option value="3"></option></select><button class="ql-bold" aria-label="加粗"></button><button class="ql-italic" aria-label="斜体"></button><button class="ql-underline" aria-label="下划线"></button><button class="ql-strike" aria-label="删除线"></button><button class="ql-list" value="ordered" aria-label="有序列表"></button><button class="ql-list" value="bullet" aria-label="无序列表"></button><button class="ql-blockquote" aria-label="引用"></button><button class="ql-link" aria-label="链接"></button><button class="ql-undo" aria-label="撤销">↶</button><button class="ql-redo" aria-label="重做">↷</button></div><div id="mobileRichEditor" hidden></div>
+          <textarea id="contentInput" rows="8" placeholder="今天发生了什么"></textarea>
+        </label>
+        <div class="actions compact-actions">
+          <button id="cameraBtn" class="secondary" type="button">拍照</button>
+        </div>
+
+        <div class="attachment-head">
+          <h3>添加附件</h3>
+          <button id="clearAttachmentsBtn" class="ghost" type="button">清空附件</button>
+        </div>
+        <div class="attach-grid">
+          <button id="pickMediaBtn" type="button"><span>图片/视频</span><small>jpg、png、mp4</small></button>
+          <button id="pickFileBtn" type="button"><span>文件</span><small>doc、pdf、ppt、音频</small></button>
+          <button id="recordBtn" type="button"><span>录音</span><small>点击开始录音</small></button>
+          <button id="drawBtn" type="button"><span>手绘</span><small>打开画板</small></button>
+        </div>
+        <input id="mediaInput" type="file" accept="image/*,video/*" multiple hidden>
+        <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
+        <input id="fileInput" type="file" accept=".doc,.docx,.pdf,.xls,.xlsx,.ppt,.pptx,.txt,.zip,audio/*,video/*,application/pdf" multiple hidden>
+        <div id="attachmentList" class="attachment-list"></div>
+
+        <section id="drawPanel" class="draw-panel hidden">
+          <div class="draw-tool-row" aria-label="手绘工具">
+            <button class="draw-tool active" data-draw-tool="pen" type="button">画笔</button>
+            <button class="draw-tool" data-draw-tool="select" type="button">选择/移动</button>
+            <button class="draw-tool" data-draw-tool="highlight" type="button">荧光笔</button>
+            <button class="draw-tool" data-draw-tool="rect" type="button">矩形</button>
+            <button class="draw-tool" data-draw-tool="arrow" type="button">箭头</button>
+            <button class="draw-tool" data-draw-tool="text" type="button">文字</button>
+            <button class="draw-tool" data-draw-tool="eraser" type="button">橡皮</button>
+          </div>
+          <canvas id="drawCanvas" width="900" height="620"></canvas>
+          <div class="draw-tools">
+            <label class="draw-compact-field">颜色<input id="drawColor" type="color" value="#173026"></label>
+            <label class="draw-compact-field">粗细<input id="drawSize" type="range" min="2" max="36" value="6"></label>
+            <label class="draw-compact-field">透明度<input id="drawOpacity" type="range" min="10" max="100" value="42"></label>
+            <button id="drawUndoBtn" class="secondary" type="button">撤销</button>
+            <button id="drawRedoBtn" class="secondary" type="button">反撤销</button>
+            <button id="clearDrawBtn" class="secondary" type="button">清画布</button>
+            <button id="saveDrawBtn" class="primary" type="button">存为图片</button>
+          </div>
+        </section>
+
+        <div class="actions three">
+          <button id="saveLocalBtn" class="primary" type="button">保存记录</button>
+          <button id="saveDraftBtn" class="secondary" type="button">存为草稿</button>
+          <button id="deleteBtn" class="danger hidden" type="button">删除</button>
+        </div>
+      </section>
+    </section>
+
+    <section class="page" id="page-news"><section class="panel"><div class="section-title"><h2>新闻中心</h2><button id="mobileNewsRefresh" class="secondary small" type="button">刷新</button></div><div id="mobileNewsCategories" class="mobile-news-tabs" aria-label="新闻分类"></div><label>来源 <select id="mobileNewsSources"><option value="">全部来源</option></select></label><p id="mobileNewsStatus" role="status"></p><div id="mobileNewsList"></div><button id="mobileNewsMore" class="secondary" type="button" hidden>加载更多</button></section></section>
+    <section class="page" id="page-records">
+      <section class="panel">
+        <div class="history-hero">
+          <div>
+            <h2 id="historyHeading">历史记录</h2>
+            <p id="historyCountText">查看、编辑、删除手机本地和电脑同步来的记录。</p>
+          </div>
+          <button id="batchModeBtn" class="ghost history-select-btn" type="button">选择记录</button>
+        </div>
+
+        <div class="history-switcher" aria-label="历史记录日期和类型筛选">
+          <div class="history-date-strip">
+            <button id="historyPrevDateBtn" class="history-arrow" type="button" aria-label="前一天">‹</button>
+            <button id="historyCurrentDateBtn" class="history-date-btn" type="button">全部日期</button>
+            <button id="historyNextDateBtn" class="history-arrow" type="button" aria-label="后一天">›</button>
+          </div>
+          <nav class="tabs" aria-label="记录筛选">
+            <button class="tab active" data-filter="all" type="button">全部</button>
+            <button class="tab" data-filter="diary" type="button">日记</button>
+            <button class="tab" data-filter="task" type="button">事项</button>
+            <button class="tab" data-filter="idea" type="button">灵感</button>
+            <button class="tab" data-filter="favorite" type="button">收藏</button>
+            <button class="tab" data-filter="draft" type="button">草稿</button>
+          </nav>
+        </div>
+        <div class="record-tools">
+          <button id="calendarOpenBtn" class="secondary" type="button">按日期</button>
+          <button id="clearDateFilterBtn" class="ghost hidden" type="button">清除日期</button>
+          <button id="settingsBtn" class="secondary" type="button">主题</button>
+          <button id="clearBtn" class="ghost" type="button">清空本机缓存</button>
+        </div>
+        <div id="activeDateFilter" class="active-filter hidden"></div>
+        <label class="search-box">
+          搜索笔记
+          <input id="searchInput" type="search" placeholder="搜索标题、内容、日期、附件">
+        </label>
+
+        <div id="list" class="list"></div>
+      </section>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="手机端主导航">
+    <button class="nav-btn active" data-page="sync" type="button">同步</button>
+    <button class="nav-btn" data-page="new" type="button">新建</button>
+    <button class="nav-btn" data-page="records" type="button">历史</button>
+  </nav>
+
+
+  <div id="calendarPopover" class="sheet hidden" role="dialog" aria-modal="true">
+    <div class="sheet-panel">
+      <div class="sheet-head"><h2>按日期查看</h2><button id="closeCalendarBtn" class="ghost" type="button">关闭</button></div>
+      <label>选择日期<input id="calendarDateInput" type="date"></label>
+      <div class="actions three">
+        <button id="applyDateFilterBtn" class="primary" type="button">查看当天</button>
+        <button id="jumpTodayBtn" class="secondary" type="button">今天</button>
+        <button id="clearCalendarDateBtn" class="ghost" type="button">全部日期</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="settingsPopover" class="sheet hidden" role="dialog" aria-modal="true">
+    <div class="sheet-panel">
+      <div class="sheet-head"><h2>设置</h2><button id="closeSettingsBtn" class="ghost" type="button">关闭</button></div>
+      <label>主题切换
+        <select id="settingsThemeSelect">
+          <option value="system">跟随系统</option>
+          <option value="light">浅色</option>
+          <option value="dark">深色</option>
+        </select>
+      </label>
+      <div class="actions two settings-data-actions">
+        <button id="settingsImportBtn" class="secondary" type="button">导入数据</button>
+        <button id="settingsExportBtn" class="secondary" type="button">导出数据</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="batchToolbar" class="batch-toolbar hidden">
+    <button id="selectAllBtn" type="button">全选</button>
+    <button id="favoriteSelectedBtn" type="button">收藏</button>
+    <button id="deleteSelectedBtn" class="danger" type="button">删除</button>
+    <button id="exitBatchBtn" class="ghost" type="button">退出 <span id="selectedCount">0</span></button>
+  </div>
+
+  <section id="imageLightbox" class="media-lightbox image-viewer-only hidden" aria-modal="true" role="dialog">
+    <div class="media-head">
+      <strong id="imageViewerTitle">图片查看</strong>
+      <button id="downloadOriginalImageTopBtn" class="secondary" type="button">下载原图</button>
+      <button id="closeImageViewerBtn" type="button">关闭</button>
+    </div>
+    <div class="image-gallery-bar">
+      <button id="imagePrevBtn" type="button">上一张</button>
+      <span id="imageGalleryCounter">1 / 1</span>
+      <button id="imageNextBtn" type="button">下一张</button>
+    </div>
+    <div class="image-viewer-stage">
+      <p id="imageLoadStatus" role="status" style="color:white;text-align:center"></p><img id="imageViewerImg" alt="图片预览">
+    </div>
+  </section>
+
+  <section id="videoLightbox" class="media-lightbox hidden" aria-modal="true" role="dialog">
+    <div class="media-head">
+      <strong id="videoViewerTitle">视频查看器</strong>
+      <button id="closeVideoViewerBtn" type="button">关闭</button>
+    </div>
+    <div class="media-body"><video id="videoPlayer" controls playsinline></video></div>
+  </section>
+
+  <section id="audioLightbox" class="audio-lightbox hidden" aria-modal="true" role="dialog">
+    <div class="audio-sheet-card">
+      <div class="audio-head">
+        <div><strong id="audioViewerTitle">音频播放器</strong><small id="audioMetaText">录音/音频附件</small></div>
+        <button id="closeAudioViewerBtn" type="button">关闭</button>
+      </div>
+      <div class="audio-player-box">
+        <button id="audioPlayToggle" class="audio-symbol" type="button" aria-label="播放或暂停">▶</button>
+        <div class="audio-control-stack">
+          <input id="audioSeekBar" class="audio-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="音频进度">
+          <div class="audio-time-row"><span id="audioCurrentTime">0:00</span><span id="audioDuration">0:00</span></div>
+          <audio id="audioPlayer" controls></audio>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="docLightbox" class="media-lightbox doc-lightbox hidden" aria-modal="true" role="dialog">
+    <div class="media-head">
+      <strong id="lightboxDoc">文档预览</strong>
+      <button id="closeDocViewerBtn" type="button">关闭</button>
+    </div>
+    <div id="docFallback" class="doc-fallback hidden"></div>
+    <div id="pdfCanvasList" class="pdf-canvas-list hidden"></div>
+    <div id="docTextPreview" class="doc-text-preview hidden"></div>
+    <iframe id="docFrame" title="文档预览"></iframe>
+    <a id="openDocExternalBtn" class="external-doc" target="_blank" rel="noopener">系统/外部打开</a>
+  </section>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/vendor/quill.js"></script>
+  <script src="./mobile-app.js"></script>
+  <script src="./mobile-upgrade.js"></script>
+</body>
+</html>

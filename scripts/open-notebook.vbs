@@ -1,3 +1,6 @@
-Set shell = CreateObject("WScript.Shell")
-scriptPath = CreateObject("Scripting.FileSystemObject").GetParentFolderName(WScript.ScriptFullName) & "\start-notebook.ps1"
-shell.Run "powershell.exe -NoProfile -ExecutionPolicy Bypass -File """ & scriptPath & """ -OpenBrowser", 0, False
+Set sh = CreateObject("WScript.Shell")
+Set fs = CreateObject("Scripting.FileSystemObject")
+scriptPath = fs.BuildPath(fs.GetParentFolderName(WScript.ScriptFullName), "start-notebook-hidden.vbs")
+sh.Run "wscript.exe """ & scriptPath & """", 0, False
+WScript.Sleep 800
+sh.Run "http://localhost:8765/", 1, False
